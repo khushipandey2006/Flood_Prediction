@@ -1,3 +1,4 @@
+from src.osm_client import osm_post
 import math
 import time
 from functools import lru_cache
@@ -6,7 +7,7 @@ from shapely import make_valid
 from shapely.geometry import Point, Polygon, LineString
 from shapely.ops import polygonize_full, unary_union
 
-OVERPASS_ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
+OVERPASS_ENDPOINTS = ['https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter']
 SEARCH_RADIUS_M = 250
 MAX_FALLBACK_M = 50
 ROAD_WIDTHS_M = dict(motorway=24,trunk=20,primary=14,secondary=10,tertiary=8,residential=6,unclassified=6,service=4,living_street=4)
@@ -72,14 +73,14 @@ def build_query(lat, lon):
     clauses += [f'way(pivot.containing){tag};' for tag in filters]
     clauses += [f'relation(pivot.containing)["type"="multipolygon"]{tag};' for tag in filters]
     clauses.append(f'way(around:30,{lat},{lon})["highway"~"^({"|".join(ROAD_WIDTHS_M)})$"];')
-    return f'[out:json][timeout:40];is_in({lat},{lon})->.containing;(' + ''.join(clauses) + ');out geom;'
+    return f'[out:json][timeout:15];is_in({lat},{lon})->.containing;(' + ''.join(clauses) + ');out geom;'
 
 @lru_cache(maxsize=128)
 def _fetch(lat, lon, bucket):
     for endpoint in OVERPASS_ENDPOINTS:
         try:
             print('Trying OSM server:',endpoint)
-            response = requests.post(endpoint,data={'data':build_query(lat,lon)},headers={'User-Agent':'FloodRiskPredictionProject/1.0'},timeout=(10,50))
+            response = osm_post(endpoint,data={'data':build_query(lat,lon)},headers={'User-Agent':'FloodRiskPredictionProject/1.0'},timeout=(5,20))
             response.raise_for_status()
             data = response.json()
             if data.get('remark') or not isinstance(data.get('elements'),list): continue

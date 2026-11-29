@@ -1,4 +1,5 @@
 import unittest
+import os
 from unittest.mock import patch, Mock
 from src import location_features as lf
 from src.geocoding import search_location
@@ -6,6 +7,13 @@ from src.storm_drain_type import classify_tags
 from src.rainfall import get_historical_rainfall
 
 class Tests(unittest.TestCase):
+    def setUp(self):
+        cache_patch = patch.dict(
+            os.environ, {"FLOOD_OSM_TEST": "1"}
+        )
+        cache_patch.start()
+        self.addCleanup(cache_patch.stop)
+
     def test_coordinates(self):
         self.assertEqual(search_location('12,77')['latitude'],12)
         self.assertIsNone(search_location('91,77'))

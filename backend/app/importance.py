@@ -67,6 +67,12 @@ def _compute(risk_class: str, sample_size: int):
     if len(owners) != values.shape[1]:
         raise ValueError("Feature count mismatch between preprocessor and model")
 
+    if any(owner is None for owner in owners):
+        raise ValueError("Unmapped transformed feature in global SHAP")
+
+    if set(owners) != set(FEATURES):
+        raise ValueError("Incomplete original feature mapping in global SHAP")
+
     pairs = []
     for f in FEATURES:
         cols = [i for i, o in enumerate(owners) if o == f]

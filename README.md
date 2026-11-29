@@ -1,205 +1,319 @@
-# ClariFlood: Explainable Flood-Risk Prediction
+# ClariFlood — Explainable Flood-Risk Prediction
 
-A mini project that predicts flood risk (Low / Moderate / High) for a site from terrain, drainage and rainfall inputs, and explains each prediction with SHAP.
+ClariFlood is an academic machine-learning prototype combining
+location-aware environmental data collection, flood-risk classification
+and explainable artificial intelligence.
 
-- **Model:** XGBoost classifier with a scikit-learn preprocessing pipeline (trained in `notebooks/Flood_risk_ML1.ipynb`)
-- **Explainability:** SHAP values from XGBoost's built-in TreeSHAP (`notebooks/Member2_XAI_SHAP_Analysis.ipynb`)
-- **Backend:** FastAPI + SQLite (`backend/`)
-- **Frontend:** React + Vite dashboard (`floodguard-frontend/`)
+The system predicts Low, Moderate or High flood risk using XGBoost
+and explains its predictions using TreeSHAP.
 
-> **Disclaimer:** This is an academic prototype. The training data covers locations worldwide, so predictions for any specific city are a demonstration of the system, not a validated local forecast. Do not use it for emergency decisions.
+> IMPORTANT: The model uses synthetic training data. Predictions
+> are not validated real-world flood forecasts and must not be
+> used for emergency or evacuation decisions.
+
+## Features
+
+- Location search and geographic coordinate input
+- Automatic environmental feature collection
+- Manual input and correction
+- Three-class flood-risk prediction
+- Class probability visualization
+- Local SHAP feature explanations
+- SHAP waterfall visualization
+- Global feature importance by risk class
+- Interactive geographic map
+- Historical monthly rainfall and model-risk comparison
+- Input data completeness reporting
+- Missing drainage density reliability warning
+- Prediction history with location names and coordinates
+- Saved assessment restoration
+- Edit and reanalyze previous assessments
+- Persistent assessment workspace
+- In-app notifications
+- Light and dark themes
+- Clickable collapsible desktop sidebar
+- Notification panel dismissal on outside clicks or Escape
+
+## Technology stack
+
+| Component | Technology |
+|---|---|
+| Machine learning | XGBoost |
+| Preprocessing | scikit-learn |
+| Explainability | TreeSHAP |
+| Backend | FastAPI |
+| Database | SQLite |
+| Frontend | React and Vite |
+| Maps | Leaflet and OpenStreetMap |
+| Charts | Recharts |
+| Geospatial processing | GeoPandas, Shapely, Rasterio, PyProj |
 
 ## Project structure
 
-```
-Flood_Prediction/
-├── backend/
-│   ├── app/
-│   │   ├── main.py          # API routes
-│   │   ├── schemas.py       # request/response validation
-│   │   ├── predictor.py     # model loading, prediction, SHAP explanation
-│   │   ├── config.py        # settings read from backend/.env
-│   │   ├── database.py      # SQLite connection
-│   │   └── models.py        # prediction history table
-│   ├── tests/               # pytest tests
-│   ├── .env.example         # template for backend/.env
-│   ├── pytest.ini
-│   └── requirements.txt
-├── floodguard-frontend/     # React + Vite app (all UI in src/App.jsx)
-├── models/                  # flood_preprocessor.pkl, xgboost_flood_model.pkl
-├── data/                    # dataset (data.csv)
-└── notebooks/               # model training and SHAP analysis notebooks
-```
+    Flood-ML/
+    ├── backend/
+    │   ├── app/
+    │   ├── tests/
+    │   └── requirements.txt
+    ├── floodguard-frontend/
+    ├── src/
+    │   ├── geocoding.py
+    │   ├── elevation.py
+    │   ├── landuse.py
+    │   ├── soil.py
+    │   ├── drainage.py
+    │   ├── storm_drain_type.py
+    │   ├── rainfall.py
+    │   ├── osm_client.py
+    │   ├── location_features.py
+    │   └── flood_prediction.py
+    ├── models/
+    ├── data/
+    └── notebooks/
 
-## Running the backend
+## Dataset
 
-Requires Python 3.10 or newer.
+Urban Flood Risk Data — Global City Analysis 2025.
 
-```bash
-cd backend
-python -m venv venv
-venv\Scripts\activate          # Windows (on macOS/Linux: source venv/bin/activate)
-pip install -r requirements.txt
-copy .env.example .env         # on macOS/Linux: cp .env.example .env
-uvicorn app.main:app --reload
-```
+Source:
+https://www.kaggle.com/datasets/pratyushpuri/urban-flood-risk-data-global-city-analysis-2025
 
-The API runs at http://127.0.0.1:8000, and interactive docs are at http://127.0.0.1:8000/docs.
+The dataset is synthetic. Performance on this dataset must not
+be interpreted as real-world predictive accuracy.
 
-The model files were saved with scikit-learn 1.7.2, so keep that version (it is pinned in `requirements.txt`). A harmless XGBoost warning about the pickle version may appear at startup.
+## Environmental data sources
 
-### Configuration (`backend/.env`)
+| Feature | Source or method |
+|---|---|
+| Latitude and longitude | Nominatim or direct coordinates |
+| Elevation | Open-Meteo Elevation API |
+| Land use | OpenStreetMap and Overpass API |
+| Soil group | HYSOGs250m raster |
+| Drainage density | Mapped waterways within 1 km |
+| Storm drain proximity | Nearest mapped drain |
+| Storm drain type | Explicit OSM evidence or manual input |
+| Historical rainfall intensity | Open-Meteo historical ERA5 data |
+| Return period | User-selected scenario |
 
-| Variable | Default | Meaning |
-|----------|---------|---------|
-| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Frontend addresses allowed to call the API (comma-separated) |
-| `DATABASE_PATH` | `clariflood.db` | SQLite file for the prediction history (relative paths are inside `backend/`) |
+Drainage density and proximity are estimates based on available
+OpenStreetMap coverage, not verified municipal drainage surveys.
 
-The `.env` file is not committed. Copy `.env.example` to create your own.
+Historical rainfall intensity uses maximum hourly rainfall
+during 2020–2024. It is not a return-period-specific engineering
+design storm.
 
-## Running the frontend
+Missing environmental information is represented as unavailable
+rather than automatically replaced with zero.
 
-In a second terminal:
+## Installation
 
-```bash
-cd floodguard-frontend
-npm install
-```
+Development environment:
 
-Create a file named `.env` in `floodguard-frontend/` containing:
+- Python 3.13.9
+- Node.js 24.15.0
+- npm 11.12.1
 
-```
-VITE_API_URL=http://127.0.0.1:8000
-```
+Compatibility with other environments has not been fully verified.
 
-Then:
+### Backend
 
-```bash
-npm run dev
-```
+Run from the repository root:
 
-Open http://localhost:5173. The backend allows requests from this address only (see `CORS_ORIGINS`), so keep the default port.
+    python3 -m venv venv
+    source venv/bin/activate
+    python -m pip install -r backend/requirements.txt
+    python -m uvicorn backend.app.main:app --port 8000
 
-- **Predictions page:** fill in the site inputs and run the model. It shows the risk level, confidence, class probabilities, a plain-English summary, the top contributing inputs as bars, and a waterfall chart.
-- **History page:** lists the predictions saved by the backend, with delete and refresh.
-- **Dashboard page:** shows illustrative sample data, except the overall feature importance chart, which uses real model output from `/feature-importance`.
+For Windows, activate the virtual environment using:
 
-## Running the tests
+    venv\Scripts\activate
 
-```bash
-cd backend
-venv\Scripts\activate
-python -m pytest -v
-```
+Backend:
+http://127.0.0.1:8000
 
-The tests use a temporary in-memory database, so your real history is never touched. They cover:
+Interactive API documentation:
+http://127.0.0.1:8000/docs
 
-- prediction for several input conditions (High, Moderate and Low, taken from real rows of `data/data.csv`)
-- optional fields left out
-- invalid and missing input (wrong types, out-of-range values, unknown categories, empty body)
-- the explanation endpoint
-- saving, listing and deleting history
-- global feature importance (sorting, each risk class, parameter checks)
+Optional backend configuration can be provided in backend/.env:
 
-## API
+- CORS_ORIGINS: Comma-separated allowed frontend origins.
+- DATABASE_PATH: SQLite database path.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/health` | Server status check |
-| POST | `/predict` | Predict risk level; the result is saved to history |
-| POST | `/explain` | SHAP explanation of a prediction (not saved to history) |
-| GET | `/history?limit=50` | Saved predictions, newest first |
-| DELETE | `/history/{id}` | Delete one saved prediction |
-| GET | `/feature-importance?risk_class=High&sample_size=1000` | Overall importance of each input (mean absolute SHAP value over a sample of the dataset) |
+Relative database paths are resolved from the backend directory.
+The default database is backend/clariflood.db.
 
-Invalid input returns HTTP 422 with details of what is wrong.
+### Frontend
 
-### Input (`/predict` and `/explain`)
+Open a separate terminal from the repository root:
 
-| Field | Type | Required | Notes |
-|-------|------|----------|-------|
-| `latitude` | number | yes | -90 to 90 |
-| `longitude` | number | yes | -180 to 180 |
-| `elevation_m` | number | no | metres |
-| `land_use` | string | no | Institutional, Residential, Industrial, Roads, Commercial, Green, Water, Mixed, Informal |
-| `soil_group` | string | no | A, B, C, D |
-| `drainage_density_km_per_km2` | number | no | |
-| `storm_drain_proximity_m` | number | no | metres |
-| `storm_drain_type` | string | no | CurbInlet, OpenChannel, Manhole, GratedInlet |
-| `historical_rainfall_intensity_mm_hr` | number | yes | 0 or more |
-| `return_period_years` | number | yes | 1 or more |
+    cd floodguard-frontend
+    npm ci
+    npm run dev
 
-Optional fields may be left out; the preprocessing pipeline handles missing values.
+Open:
+http://localhost:5173
 
-### Example: `/predict`
+A custom backend address can be configured using VITE_API_URL
+in the frontend .env file.
 
-```bash
-curl -X POST http://127.0.0.1:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{"latitude": 6.92, "longitude": 79.91, "elevation_m": 3,
-       "land_use": "Residential", "soil_group": "D",
-       "drainage_density_km_per_km2": 4.27, "storm_drain_proximity_m": 160.5,
-       "storm_drain_type": "CurbInlet",
-       "historical_rainfall_intensity_mm_hr": 120, "return_period_years": 50}'
-```
+## Application workflow
 
-Response:
+1. Open the Predictions page.
+2. Enter a location or geographic coordinates.
+3. Collect available environmental features.
+4. Review and correct the collected values.
+5. Select the return-period scenario.
+6. Run the flood-risk prediction.
+7. Review probabilities, completeness and SHAP explanations.
+8. View the assessment on the Dashboard or History page.
 
-```json
-{
-  "risk_level": "High",
-  "confidence": 0.9969,
-  "probabilities": {"High": 0.9969, "Low": 0.0004, "Moderate": 0.0027}
-}
-```
+## Model inputs
 
-### Response of `/explain`
+| Input | Required | Validation |
+|---|---|---|
+| latitude | Yes | -90 to 90 |
+| longitude | Yes | -180 to 180 |
+| elevation_m | Yes | Finite number |
+| land_use | No | Supported category |
+| soil_group | No | A, B, C or D |
+| drainage_density_km_per_km2 | No | Non-negative |
+| storm_drain_proximity_m | No | Non-negative |
+| storm_drain_type | No | Supported category |
+| historical_rainfall_intensity_mm_hr | Yes | Non-negative |
+| return_period_years | Yes | At least 1 |
 
-`/explain` takes the same body and returns:
+Supported land-use categories:
 
-| Field | Meaning |
-|-------|---------|
-| `risk_level`, `confidence` | Same as `/predict` |
-| `summary` | One plain-English sentence, e.g. "High risk, mainly driven by rainfall intensity (46%), elevation (27%) and soil group (18%)." |
-| `base_value` | The model's starting score for the predicted class, before any input is considered |
-| `score` | The final raw score for the predicted class. `base_value` plus all factor contributions equals `score` (used for the waterfall chart) |
-| `factors` | One entry per input, sorted by influence (see below) |
+Residential, Roads, Commercial, Green, Industrial, Mixed,
+Institutional, Water and Informal.
 
-Each entry in `factors` has:
+Supported storm drain categories:
 
-| Field | Meaning |
-|-------|---------|
-| `feature`, `label`, `value` | The input's name, a readable name, and the value used |
-| `contribution` | SHAP contribution to the score for the predicted class |
-| `share` | The input's percentage of the total absolute contribution |
-| `effect` | `supports` (pushed toward the predicted level), `opposes` (pushed away) or `neutral` |
-   ### Response of `/feature-importance`
+CurbInlet, Manhole, GratedInlet and OpenChannel.
 
-| Field | Meaning |
-|-------|---------|
-| `risk_class` | Class the importance is calculated for: `High` (default), `Moderate` or `Low` |
-| `sample_size` | Number of dataset rows used (parameter `sample_size`, 50 to 5000, default 1000) |
-| `features` | The 10 inputs sorted by importance, each with `feature`, `label`, `importance` (mean absolute SHAP value) and `share` (percentage of the total) |
-### Response of `/feature-importance`
+Missing optional features can substantially affect predictions.
+A reliability warning is displayed when drainage density
+is unavailable.
 
-| Field | Meaning |
-|-------|---------|
-| `risk_class` | Class the importance is calculated for: `High` (default), `Moderate` or `Low` |
-| `sample_size` | Number of dataset rows used (parameter `sample_size`, 50 to 5000, default 1000) |
-| `features` | The 10 inputs sorted by importance, each with `feature`, `label`, `importance` (mean absolute SHAP value) and `share` (percentage of the total) |
+## API endpoints
 
-## Model notes
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /health | Backend health check |
+| POST | /location-features | Collect environmental inputs |
+| POST | /predict | Predict and save an assessment |
+| POST | /explain | Local SHAP explanation |
+| POST | /environmental-trend | Monthly environmental trend |
+| GET | /feature-importance | Global SHAP importance |
+| GET | /history | Retrieve saved assessments |
+| DELETE | /history/{id} | Delete a saved assessment |
 
-- Output classes: 0 = High, 1 = Low, 2 = Medium (shown as "Moderate" in the app), as encoded in the training notebook. The model has only these three classes.
-- Explanations use XGBoost's built-in SHAP values (TreeSHAP). One-hot encoded columns are combined back into their original input.
-- Water level, soil moisture and humidity are not inputs of the model, so they are not explained.
-- On the held-out 20% test split, the model reaches about 97% accuracy; the weakest class is High, which is most often confused with Moderate (details in `notebooks/Member2_XAI_SHAP_Analysis.ipynb`).
-- The dataset has no date column, so no time-series analysis is possible.
+## Machine learning and explainability
+
+The model uses ten original input features.
+
+The prediction endpoint also accepts an optional location_name
+for history display. This is stored as metadata and is not
+used by the machine-learning model.
+
+Location names represent user-entered location text rather
+than independently verified geographic names. Older records
+without a saved location name display "Not recorded".
+
+The saved preprocessing pipeline transforms these inputs
+before classification.
+
+Class encoding:
+
+- 0: High
+- 1: Low
+- 2: Medium, displayed as Moderate
+
+Local explanations use XGBoost TreeSHAP contributions for
+the predicted class.
+
+One-hot encoded contributions are grouped back into their
+original input features.
+
+The waterfall chart represents raw model scores rather
+than probabilities.
+
+Global importance uses mean absolute SHAP contributions
+across a sample of the synthetic dataset.
+
+SHAP explains model behaviour, not physical causation.
+
+## Historical environmental trend
+
+The Dashboard retrieves monthly maximum hourly rainfall
+for selected years from 2020 to 2024.
+
+The model is evaluated using each month's rainfall while
+holding the other assessment inputs constant.
+
+The resulting risk series is a model sensitivity demonstration,
+not a record of actual historical flood events or a future forecast.
+
+## Testing
+
+From the repository root with the virtual environment activated:
+
+    python test_location_features.py
+    python -m pytest backend/tests -v
+
+Frontend production build:
+
+    cd floodguard-frontend
+    npm run build
+
+Earlier development verification:
+
+- Location feature collection: 7 checks passed.
+- Backend, ML, SHAP and API integration: 48 checks passed.
+- Live environmental data integration: 21 checks passed.
+
+These 76 checks were completed before the latest UI review changes.
+
+### Final regression and clean installation
+
+Verified on November 29, 2026, using macOS on Apple Silicon:
+
+- Backend regression tests: 64/64 passed.
+- Location feature tests: 7/7 passed.
+- Total automated regression tests: 71/71 passed.
+- Fresh Python dependency installation: passed.
+- Python dependency compatibility check: passed.
+- Fresh frontend installation using npm ci: passed.
+- npm audit: zero reported vulnerabilities at testing time.
+- Vite production build: passed.
+
+The clean installation was performed using an isolated copy
+of the integrated working tree and a fresh virtual environment.
+
+Non-blocking warnings remain for Starlette TestClient,
+the deprecated ESLint version and frontend bundle size.
+
+Installation from a fresh GitHub clone and compatibility
+with other operating systems have not yet been verified.
 
 ## Known limitations
 
-- The training data covers locations worldwide, so results for a specific city are a demonstration only.
-- In the dataset, elevation is exactly -3.0 for many rows and none of them are labelled Low risk; this may be a placeholder value in the data.
-- The history database is a local SQLite file, so each person running the project has their own history.
+- Synthetic training dataset.
+- No independent real-world flood validation.
+- Incomplete OpenStreetMap drainage coverage.
+- External data services may be slow or unavailable.
+- Soil and elevation data have spatial-resolution limitations.
+- Land-use and storm drain classifications are estimates.
+- Missing features can substantially change predictions.
+- Model confidence does not guarantee prediction reliability.
+- Historical rainfall is not a return-period-specific design storm.
+- The map shows assessed locations, not flood boundaries.
+- Database and browser preferences are stored locally.
+- Cross-platform installation has not been fully verified.
 
-Mini project, academic prototype.
+## Intended use
+
+Academic demonstration of machine learning, geospatial feature
+collection, explainable AI and full-stack integration.
+
+Not an operational flood-warning system.

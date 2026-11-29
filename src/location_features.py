@@ -1,4 +1,6 @@
 import math
+import time
+from concurrent.futures import ThreadPoolExecutor
 import json
 
 from src.rainfall import get_historical_rainfall
@@ -87,42 +89,85 @@ def get_location_features(
     print(f"\nLocation found: {location['name']}")
     print(f"Coordinates: {latitude}, {longitude}")
 
-    # 2. Get elevation
-    elevation = get_elevation(latitude, longitude)
+    # Collect independent features concurrently.
+    started = time.perf_counter()
 
-    # 3. Get land use
-    if land_use_override is None:
-        landuse_result = get_containing_landuse(
-            latitude,
-            longitude
+    def safe_collect(name, function, *args):
+        try:
+            result = function(*args)
+            print(f"{name}: completed")
+            return result
+        except Exception as error:
+            print(f"{name}: failed - {error}")
+            return None
+
+    # Keep Overpass-dependent requests sequential
+    # to reduce pressure on public API servers.
+    def collect_osm():
+        landuse = None
+
+        if land_use_override is None:
+            landuse = safe_collect(
+                "Land use",
+                get_containing_landuse,
+                latitude, longitude
+            )
+
+        drainage = safe_collect(
+            "Drainage",
+            analyze_drainage,
+            latitude, longitude
         )
-    else:
-        landuse_result = None
 
-    # 4. Get drainage information
-    drainage_result = analyze_drainage(
-        latitude,
-        longitude
-    )
+        storm = storm_drain_type_override
 
-    # 5. Get historical rainfall
-    if rainfall_intensity_mm_hr is None:
-        rainfall_intensity_mm_hr = get_historical_rainfall(
-            latitude,
-            longitude
+        if storm is None:
+            storm = safe_collect(
+                "Storm drain type",
+                get_storm_drain_type,
+                latitude, longitude
+            )
+
+        return landuse, drainage, storm
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+
+        elevation_future = executor.submit(
+            safe_collect, "Elevation",
+            get_elevation, latitude, longitude
         )
 
-    # 6. Get soil group
-    soil_group = get_soil_group(latitude, longitude)
-
-    # 7. Get storm drain type
-    if storm_drain_type_override is not None:
-        storm_type = storm_drain_type_override
-    else:
-        storm_type = get_storm_drain_type(
-            latitude,
-            longitude
+        soil_future = executor.submit(
+            safe_collect, "Soil group",
+            get_soil_group, latitude, longitude
         )
+
+        osm_future = executor.submit(collect_osm)
+
+        rainfall_future = None
+
+        if rainfall_intensity_mm_hr is None:
+            rainfall_future = executor.submit(
+                safe_collect, "Historical rainfall",
+                get_historical_rainfall,
+                latitude, longitude
+            )
+
+        elevation = elevation_future.result()
+        soil_group = soil_future.result()
+
+        if rainfall_future is not None:
+            rainfall_intensity_mm_hr = (
+                rainfall_future.result()
+            )
+
+        landuse_result, drainage_result, storm_type = (
+            osm_future.result()
+        )
+
+    elapsed = time.perf_counter() - started
+
+    print(f"Environmental collection time: {elapsed:.2f} seconds")
 
     # 8. Prepare all ten features
     features = {

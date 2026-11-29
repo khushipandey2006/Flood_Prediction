@@ -35,11 +35,12 @@ FRIENDLY = {
 
 
 def _prepare(data: dict):
-    df = pd.DataFrame([data])[FEATURES]
+    df = pd.DataFrame([data], columns=FEATURES)
     for c in NUMERIC:
-        df[c] = pd.to_numeric(df[c], errors="coerce")
+        df[c] = pd.to_numeric(df[c], errors="raise").astype(float)
     for c in CATEGORICAL:
-        df[c] = df[c].astype(object).where(df[c].notna(), np.nan)
+        df[c] = df[c].astype(object)
+        df.loc[df[c].isna(), c] = np.nan
     return df, preprocessor.transform(df)
 
 

@@ -1,3 +1,4 @@
+from src.osm_client import osm_post
 import math
 import requests
 from src.drainage import OVERPASS_ENDPOINTS
@@ -16,11 +17,11 @@ def classify_tags(tags):
     return None
 
 def get_storm_drain_type(latitude, longitude, radius_m=1000):
-    query = f'''[out:json][timeout:20];(node(around:{radius_m},{latitude},{longitude})["manhole"="stormwater"];node(around:{radius_m},{latitude},{longitude})["utility"="stormwater"];node(around:{radius_m},{latitude},{longitude})["usage"="stormwater"];way(around:{radius_m},{latitude},{longitude})["usage"="stormwater"]["waterway"];);out center;'''
+    query = f'''[out:json][timeout:10];(node(around:{radius_m},{latitude},{longitude})["manhole"="stormwater"];node(around:{radius_m},{latitude},{longitude})["utility"="stormwater"];node(around:{radius_m},{latitude},{longitude})["usage"="stormwater"];way(around:{radius_m},{latitude},{longitude})["usage"="stormwater"]["waterway"];);out center;'''
     for endpoint in OVERPASS_ENDPOINTS:
         try:
             print("Trying storm drain server:", endpoint)
-            r = requests.post(endpoint, data={'data':query}, headers={'User-Agent':'FloodRiskPredictionProject/1.0'}, timeout=25)
+            r = osm_post(endpoint, data={'data':query}, headers={'User-Agent':'FloodRiskPredictionProject/1.0'}, timeout=(5,15))
             r.raise_for_status(); data=r.json()
             if data.get('remark'):
                 print("Incomplete storm drain response:", data["remark"])

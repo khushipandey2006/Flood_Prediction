@@ -1,19 +1,40 @@
-cat > .gitignore <<'EOF'
+# Python environments
 venv/
 .venv/
 anaconda_projects/
-__pycache__/
-.ipynb_checkpoints/
-.DS_Store
-EOFnotebooks/*.pkl
 
-notebooks/flood_preprocessor.pkl
-notebooks/xgboost_flood_model.pkl
+# Python generated files
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Operating system files
+.DS_Store
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Development backups
+*.bak
+
+# Frontend dependencies and builds
+node_modules/
+dist/
+
+# Local database and development outputs
 backend/clariflood.db
+backend/clariflood.db-*
 backend/output.txt
 backend/explore_data.py
-floodguard-frontend/.env
-.pytest_cache/
-__pycache__/
-backend/.env
 backend/find_examples.py
+
+# Duplicate notebook model exports
+notebooks/*.pkl
+
+# Local geospatial research data
+/data/osm/
+/whitefield_drainage_map.html

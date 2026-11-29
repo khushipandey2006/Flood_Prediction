@@ -1,3 +1,4 @@
+from src.osm_client import osm_post
 import time
 import math
 import requests
@@ -9,8 +10,8 @@ from shapely.ops import unary_union
 
 
 OVERPASS_ENDPOINTS = [
-    "https://overpass-api.de/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter"
 ]
 
@@ -103,7 +104,7 @@ def _fetch_drainage(
         waterway_filter = "|".join(DRAINAGE_TYPES)
 
     query = f"""
-    [out:json][timeout:25];
+    [out:json][timeout:15];
 
     (
       way(around:{radius_m},{latitude},{longitude})
@@ -123,11 +124,11 @@ def _fetch_drainage(
 
             print("\nTrying OSM server:", endpoint)
 
-            response = requests.post(
+            response = osm_post(
                 endpoint,
                 data={"data": query},
                 headers=headers,
-                timeout=(8, 35)
+                timeout=(5, 20)
             )
 
             response.raise_for_status()

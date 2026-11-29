@@ -16,6 +16,7 @@ LOW_RISK = {**HIGH_RISK, "elevation_m": 150, "historical_rainfall_intensity_mm_h
 REQUIRED_ONLY = {
     "latitude": 12.97,
     "longitude": 77.59,
+    "elevation_m": 900,
     "historical_rainfall_intensity_mm_hr": 60,
     "return_period_years": 25,
 }
@@ -51,6 +52,20 @@ def test_predict_works_without_optional_fields(client):
 def test_predict_rejects_missing_required_field(client):
     bad = {k: v for k, v in HIGH_RISK.items() if k != "latitude"}
     r = client.post("/predict", json=bad)
+    assert r.status_code == 422
+
+
+def test_predict_rejects_missing_elevation(client):
+    bad = {k: v for k, v in REQUIRED_ONLY.items()
+           if k != "elevation_m"}
+    r = client.post("/predict", json=bad)
+    assert r.status_code == 422
+
+
+def test_explain_rejects_missing_elevation(client):
+    bad = {k: v for k, v in REQUIRED_ONLY.items()
+           if k != "elevation_m"}
+    r = client.post("/explain", json=bad)
     assert r.status_code == 422
 
 
@@ -112,3 +127,34 @@ def test_delete_history_item(client):
 def test_delete_missing_item_returns_404(client):
     r = client.delete("/history/9999")
     assert r.status_code == 404
+
+def test_history_preserves_location_name(client):
+    payload = {
+        **REQUIRED_ONLY,
+        "location_name": "Whitefield, Bengaluru"
+    }
+    response = client.post("/predict", json=payload)
+    assert response.status_code == 200
+
+    history = client.get("/history").json()
+    assert history[0]["inputs"]["location_name"] == "Whitefield, Bengaluru"
+
+
+def test_location_name_does_not_change_prediction(client):
+    original = client.post("/predict", json=REQUIRED_ONLY)
+    named = client.post("/predict", json={
+        **REQUIRED_ONLY,
+        "location_name": "Test location"
+    })
+
+    assert original.status_code == 200
+    assert named.status_code == 200
+    assert original.json() == named.json()
+
+
+def test_history_without_location_name(client):
+    response = client.post("/predict", json=REQUIRED_ONLY)
+    assert response.status_code == 200
+
+    history = client.get("/history").json()
+    assert "location_name" not in history[0]["inputs"]
